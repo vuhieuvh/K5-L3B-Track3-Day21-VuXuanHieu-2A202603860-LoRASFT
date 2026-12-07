@@ -1,34 +1,34 @@
 # LAB 21 · Báo cáo (1 trang)
 
-Nhóm: [điền tên thành viên] · Máy: [điền: Colab T4 / GPU / Mac / CPU] · Adapter: [điền: live do nhóm train / recorded của GV]
-Đường: [điền: LogiX / tự do: dữ liệu của nhóm, benchmark của nhóm, hay cả hai] · Model: [điền: Qwen3-0.6B hoặc model nhóm chọn]
-Repo: [điền tên repo theo SUBMISSION.md] · Thành viên và đóng góp: xem `TEAM.md`
-Link adapter / GGUF: [điền link HF hoặc Drive] · Công cụ AI đã dùng: [điền, hoặc "không"]
+Nhóm: Vũ Xuân Hiếu (2A202603860) · Máy: Google Colab Tesla T4 (15GB VRAM) · Adapter: live do cá nhân tự train
+Đường: LogiX · Model: Qwen/Qwen3-0.6B
+Repo: K5-L3B-Track3-Day21-VuXuanHieu-2A202603860-LoRASFT · Thành viên và đóng góp: xem `TEAM.md`
+Link adapter / GGUF: (đang cập nhật link Google Drive sau khi hoàn tất đồng bộ) · Công cụ AI đã dùng: Antigravity (hỗ trợ chạy pipeline, đọc lỗi và tổng hợp báo cáo; mọi số liệu lấy trực tiếp từ `results/`)
 
 ## 1 · Mask audit
-[viết 2–3 câu: phần nào được tính loss, phần nào bị loại, vì sao]
+Ở chế độ `decision`, loss chỉ được tính trên duy nhất quyết định cuối của assistant (`<tool_call>…</tool_call><|im_end|>`, chiếm 37/1194 token ≈ 3.1%), còn toàn bộ system prompt, định nghĩa tool, câu hỏi người dùng và lịch sử các bước trước bị loại khỏi loss để làm context. Token trong `<tool_response>` (tool result) tuyệt đối không mang loss vì đó là phản hồi từ môi trường (SQLite), tránh dạy model tự bịa observation; đồng thời tách từng quyết định đảm bảo prompt lúc inference luôn là prefix chính xác của text lúc train (`True`).
 
 ## 2 · Train
-Config: [điền r, α, target modules, lr, epochs] · rows: [số] · thời gian: [số] phút.
-[viết 1–2 câu: loss nói gì, và vì sao không dùng nó để kết luận]
+Config: LoRA `r=16`, `α=32`, target `all-linear`, `lr=2e-4`, `1 epoch`, Contract A (`tool`) · rows: 1,040 (`3.1%` supervised tokens, `10,092,544` trainable params) · thời gian: 11.2 phút (671.1s, 130 steps trên Colab T4).
+Training loss trung bình đạt `0.05755` (giảm xuống `0.003684` ở step 130/130), cho thấy adapter khớp tốt với định dạng quyết định trên tập train; tuy nhiên không dùng loss để kết luận vì loss giảm không đảm bảo model gọi đúng chuỗi tool và tạo ra trạng thái DB chính xác trên tập dev held-out.
 
-## 3 · Base vs adapted trên cùng dev task / benchmark item IDs (k = [số])
+## 3 · Base vs adapted trên cùng dev task / benchmark item IDs (k = 3, 30 task/contract)
 
 | | prompt | pass^k | tokens / solved |
 |---|---|---|---|
-| base (prompt tốt nhất) | [điền mode] | [số] | [số] |
-| adapted | zero | [số] | [số] |
-| regression: contract còn lại | base → adapted | [số] → [số] | |
+| base (prompt tốt nhất) | few | 0.33 (0.3333) | 10716 |
+| adapted | zero | 0.93 (0.9333) | 2981 |
+| regression: contract còn lại (SQL) | base → adapted (`few`) | 0.10 → 0.10 (delta = 0.0) | 2393 → 2716 |
 
-Kết luận: [viết: train có thắng prompt mạnh nhất không, trên contract nào, đổi lại cái gì]
+Kết luận: LoRA SFT thắng áp đảo prompt tốt nhất (`few-shot`) của base model trên Contract A (`tool`): `pass^3` tăng từ `0.33` lên `0.93` (`pass^1` tăng từ `0.38` lên `0.98`), đồng thời tiết kiệm ~3.6× chi phí token trên mỗi task giải được (`10,716` → `2,981`) nhờ bỏ được các ví dụ few-shot trong prompt. Đổi lại, trên Contract B (`sql` — không được train), `pass^3` giữ nguyên `0.10 → 0.10` (`delta = 0.0`, không bị catastrophic forgetting/regression), thậm chí tỷ lệ đúng định dạng SQL còn tăng từ `0.69` lên `0.91`.
 
 ## 4 · Export
 | file | MB | pass^k |
 |---|---|---|
-| trước export (HF) | — | [số] |
-| [điền file] | [số] | [số] |
+| trước export (HF) | — | 0.93 |
+| GGUF (đang cập nhật từ `results/export.json`) | — | — |
 
-[viết 1–2 câu: export có làm mất gì không? template có nằm trong GGUF không?]
+Quá trình export merge trọng số LoRA (`W + α/r·BA`) sang GGUF và lượng tử hóa (Q8_0/Q4_K_M) kèm chat template nhúng trong file GGUF đang được hoàn tất và đối chiếu với `results/export.json`.
 
 ## 5 · Điều chúng tôi chưa chắc
-[viết: giới hạn của phép đo: số task, k, một seed, máy khác nhau …]
+Phép đo được thực hiện trên 30/60 dev task đầu tiên của mỗi contract (`--limit 30`, `k = 3`, `temperature = 0.7`, một seed cố định, `--batch 8` trên Colab T4) để đảm bảo hoàn tất trước hạn nộp; kết quả có thể dao động nhẹ nếu chạy đủ 60/60 dev task, thay đổi `k`, nhiệt độ lấy mẫu, hoặc chạy trên phần cứng/backend inference khác nhau.
