@@ -3,7 +3,7 @@
 Nhóm: Vũ Xuân Hiếu (2A202603860) · Máy: Google Colab Tesla T4 (15GB VRAM) · Adapter: live do cá nhân tự train
 Đường: LogiX · Model: Qwen/Qwen3-0.6B
 Repo: K5-L3B-Track3-Day21-VuXuanHieu-2A202603860-LoRASFT · Thành viên và đóng góp: xem `TEAM.md`
-Link adapter / GGUF: (đang cập nhật link Google Drive sau khi hoàn tất đồng bộ) · Công cụ AI đã dùng: Antigravity (hỗ trợ chạy pipeline, đọc lỗi và tổng hợp báo cáo; mọi số liệu lấy trực tiếp từ `results/`)
+Link adapter / GGUF: https://drive.google.com/drive/folders/1lC4dFpVpK8nxNZOEvqWS1UqGM64ID3Py?usp=sharing (gồm `n21-lora/`, `n21-f16.gguf`, `n21-Q4_K_M.gguf`) · Công cụ AI đã dùng: Antigravity (hỗ trợ chạy pipeline, đọc lỗi và tổng hợp báo cáo; mọi số liệu lấy trực tiếp từ `results/`)
 
 ## 1 · Mask audit
 Ở chế độ `decision`, loss chỉ được tính trên duy nhất quyết định cuối của assistant (`<tool_call>…</tool_call><|im_end|>`, chiếm 37/1194 token ≈ 3.1%), còn toàn bộ system prompt, định nghĩa tool, câu hỏi người dùng và lịch sử các bước trước bị loại khỏi loss để làm context. Token trong `<tool_response>` (tool result) tuyệt đối không mang loss vì đó là phản hồi từ môi trường (SQLite), tránh dạy model tự bịa observation; đồng thời tách từng quyết định đảm bảo prompt lúc inference luôn là prefix chính xác của text lúc train (`True`).
