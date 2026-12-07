@@ -25,10 +25,11 @@ Kết luận: LoRA SFT thắng áp đảo prompt tốt nhất (`few-shot`) của
 ## 4 · Export
 | file | MB | pass^k |
 |---|---|---|
-| trước export (HF) | — | 0.93 |
-| GGUF (đang cập nhật từ `results/export.json`) | — | — |
+| trước export (HF · cùng 10 task) | — | 0.80 (`pass^1 = 0.93`) |
+| `n21-f16.gguf` | 1198.2 | 0.90 (`pass^1 = 0.97`) |
+| `n21-Q4_K_M.gguf` | 396.7 | 1.00 (`pass^1 = 1.00`) |
 
-Quá trình export merge trọng số LoRA (`W + α/r·BA`) sang GGUF và lượng tử hóa (Q8_0/Q4_K_M) kèm chat template nhúng trong file GGUF đang được hoàn tất và đối chiếu với `results/export.json`.
+Export sang GGUF (merge `W + α/r·BA` → `f16` → quantize `Q4_K_M` giảm ~3× dung lượng xuống `396.7 MB`) **không làm mất điểm** trên cùng 10 dev task (`pass^3` đạt `0.90` ở `f16` và `1.00` ở `Q4_K_M`, so với `0.80` trước export; `format = 1.00` ở cả ba). Chat template đã được nhúng đầy đủ trong file GGUF (`template_in_gguf = true`, 4,168 ký tự) và `llama-server --jinja` nhận đúng cờ `enable_thinking=false` (`template_kwargs_sent = true`).
 
 ## 5 · Điều chúng tôi chưa chắc
-Phép đo được thực hiện trên 30/60 dev task đầu tiên của mỗi contract (`--limit 30`, `k = 3`, `temperature = 0.7`, một seed cố định, `--batch 8` trên Colab T4) để đảm bảo hoàn tất trước hạn nộp; kết quả có thể dao động nhẹ nếu chạy đủ 60/60 dev task, thay đổi `k`, nhiệt độ lấy mẫu, hoặc chạy trên phần cứng/backend inference khác nhau.
+Phép đo Bước 3 thực hiện trên 30/60 dev task đầu tiên của mỗi contract (`--limit 30`, `k = 3`, `temperature = 0.7`, `--batch 8` trên Colab T4) và Bước 4 đo trên 10 dev task đầu tiên (`--limit 10`, `--quants Q4_K_M`) do tốc độ `llama-server` trên CPU. Vì kích thước mẫu Bước 4 nhỏ (`n = 10`, 1 seed) và sampling có tính ngẫu nhiên (`T = 0.7`), việc `Q4_K_M` đạt `1.00` cao hơn `0.80` trước export có thể có phần dao động thống kê; cần đo thêm trên toàn bộ 60/60 dev task và nhiều seed để khẳng định chắc chắn hơn.
